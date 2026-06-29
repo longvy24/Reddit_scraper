@@ -1,0 +1,12 @@
+services:
+  scraper:
+    build: .
+    image: reddit-kveeloo:latest
+    container_name: reddit-kveeloo
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./history.jsonl:/app/history.jsonl
+    restart: unless-stopped

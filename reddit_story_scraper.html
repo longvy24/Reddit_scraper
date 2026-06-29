@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reddit → Kveeloo Prompt Studio</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;700;800&family=DM+Mono:wght@400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --orange: #FF4500;
+    --orange-light: #FF6534;
+    --orange-pale: #FFF0EB;
+    --bg: #0D0D0D;
+    --surface: #161616;
+    --surface2: #1E1E1E;
+    --surface3: #252525;
+    --border: rgba(255,255,255,0.08);
+    --border-hover: rgba(255,255,255,0.15);
+    --text: #F0EDE8;
+    --muted: #888;
+    --muted2: #555;
+    --green: #22C55E;
+    --blue: #3B82F6;
+  }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .grain {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    opacity: 0.5;
+  }
+
+  .app { position: relative; z-index: 1; max-width: 900px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+  header { margin-bottom: 2.5rem; }
+  .logo { display: flex; align-items: center; gap: 10px; margin-bottom: 0.5rem; }
+  .logo-icon {
+    width: 36px; height: 36px; background: var(--orange);
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .logo h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+  .logo h1 span { color: var(--orange); }
+  header p { color: var(--muted); font-size: 14px; font-family: 'DM Mono', monospace; }
+
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    margin-bottom: 1.5rem;
+  }
+
+  .panel-header {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .panel-header .step {
+    width: 24px; height: 24px; border-radius: 50%;
+    background: var(--orange); color: white;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; flex-shrink: 0;
+  }
+  .panel-header h2 { font-size: 15px; font-weight: 700; }
+  .panel-body { padding: 1.25rem; }
+
+  .subreddit-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 1rem; }
+  .sub-tag {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 10px;
+    font-size: 13px; font-family: 'DM Mono', monospace;
+    cursor: pointer; transition: all 0.15s;
+    color: var(--muted);
+  }
+  .sub-tag:hover { border-color: var(--orange); color: var(--text); }
+  .sub-tag.active { background: rgba(255,69,0,0.12); border-color: var(--orange); color: var(--orange); }
+  .sub-tag .remove { font-size: 16px; line-height: 1; color: var(--muted2); transition: color 0.15s; }
+  .sub-tag.active .remove { color: var(--orange); }
+
+  .add-sub { display: flex; gap: 8px; margin-top: 0.75rem; }
+  .add-sub input {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 12px; color: var(--text);
+    font-family: 'DM Mono', monospace; font-size: 13px;
+    outline: none; transition: border-color 0.15s;
+  }
+  .add-sub input:focus { border-color: var(--orange); }
+  .add-sub input::placeholder { color: var(--muted2); }
+
+  .btn {
+    padding: 8px 16px; border-radius: 8px; border: none;
+    font-family: 'Syne', sans-serif; font-weight: 700; font-size: 13px;
+    cursor: pointer; transition: all 0.15s; white-space: nowrap;
+  }
+  .btn-primary { background: var(--orange); color: white; }
+  .btn-primary:hover { background: var(--orange-light); }
+  .btn-primary:disabled { background: var(--muted2); cursor: not-allowed; }
+  .btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--border-hover); }
+
+  .options-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  @media (max-width: 640px) { .options-grid { grid-template-columns: 1fr; } }
+  .option-group label { display: block; font-size: 12px; color: var(--muted); font-family: 'DM Mono', monospace; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .option-group select {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 12px; color: var(--text);
+    font-family: 'Syne', sans-serif; font-size: 13px;
+    outline: none; cursor: pointer; transition: border-color 0.15s;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23888' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center;
+    padding-right: 30px;
+  }
+  .option-group select:focus { border-color: var(--orange); }
+
+  .fetch-btn-wrap { margin-top: 1.25rem; display: flex; gap: 10px; align-items: center; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted2); flex-shrink: 0; }
+  .status-dot.loading { background: var(--orange); animation: pulse 1s ease-in-out infinite; }
+  .status-dot.done { background: var(--green); }
+  .status-dot.error { background: #EF4444; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+  .status-text { font-size: 13px; color: var(--muted); font-family: 'DM Mono', monospace; }
+
+  .stories-list { display: flex; flex-direction: column; gap: 8px; }
+  .story-card {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 1rem;
+    cursor: pointer; transition: all 0.15s;
+    position: relative;
+  }
+  .story-card:hover { border-color: var(--border-hover); }
+  .story-card.selected { border-color: var(--orange); background: rgba(255,69,0,0.06); }
+  .story-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+  .sub-badge {
+    font-size: 11px; font-family: 'DM Mono', monospace;
+    background: rgba(255,69,0,0.15); color: var(--orange);
+    padding: 2px 8px; border-radius: 4px;
+  }
+  .story-score { font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .story-title { font-size: 14px; font-weight: 600; line-height: 1.4; margin-bottom: 4px; padding-right: 30px; }
+  .story-preview { font-size: 13px; color: var(--muted); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .story-card .check {
+    position: absolute; top: 12px; right: 12px;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--orange); display: none;
+    align-items: center; justify-content: center; font-size: 11px;
+  }
+  .story-card.selected .check { display: flex; }
+
+  .story-actions { margin-top: 10px; display: flex; gap: 8px; }
+  .story-link {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: var(--surface3); border: 1px solid var(--border);
+    color: var(--muted); text-decoration: none;
+    font-family: 'DM Mono', monospace; font-size: 11px;
+    padding: 4px 10px; border-radius: 6px;
+    transition: all 0.15s;
+  }
+  .story-link:hover { color: var(--orange); border-color: var(--orange); }
+
+  .output-box {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 12px; padding: 1.25rem;
+    font-size: 14px; line-height: 1.8; color: var(--text);
+    min-height: 200px; position: relative;
+    font-family: 'DM Mono', monospace;
+    white-space: pre-wrap;
+  }
+  .output-placeholder { color: var(--muted2); font-style: italic; }
+  .generating-indicator {
+    display: inline-block; width: 2px; height: 16px;
+    background: var(--orange); margin-left: 2px;
+    animation: blink 0.7s step-end infinite;
+    vertical-align: middle;
+  }
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+
+  .output-actions { display: flex; gap: 8px; margin-top: 1rem; align-items: center; }
+  .copy-confirm { font-size: 12px; color: var(--green); font-family: 'DM Mono', monospace; display: none; }
+
+  .empty-state { text-align: center; padding: 2.5rem 1rem; color: var(--muted); }
+  .empty-state .icon { font-size: 32px; margin-bottom: 0.75rem; }
+  .empty-state p { font-size: 14px; font-family: 'DM Mono', monospace; }
+
+  .selected-count { font-size: 12px; color: var(--orange); font-family: 'DM Mono', monospace; margin-left: auto; }
+
+  .divider { height: 1px; background: var(--border); margin: 1rem 0; }
+
+  .flair { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); font-family: 'DM Mono', monospace; }
+  .flair::before { content: ''; display: inline-block; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+
+  .sub-tabs {
+    display: flex; flex-wrap: wrap; gap: 4px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 1rem;
+  }
+  .sub-tab {
+    background: transparent; border: none;
+    color: var(--muted); cursor: pointer;
+    font-family: 'DM Mono', monospace; font-size: 13px;
+    padding: 8px 12px; border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    transition: all 0.15s;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .sub-tab:hover { color: var(--text); }
+  .sub-tab.active { color: var(--orange); border-bottom-color: var(--orange); }
+  .sub-tab .tab-count {
+    font-size: 10px; background: var(--surface3); color: var(--muted);
+    padding: 1px 6px; border-radius: 8px;
+  }
+  .sub-tab.active .tab-count { background: rgba(255,69,0,0.15); color: var(--orange); }
+  .sub-tab .tab-selected {
+    font-size: 10px; background: var(--orange); color: white;
+    padding: 1px 6px; border-radius: 8px;
+  }
+
+  .kveeloo-note {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 0.875rem 1rem; margin-bottom: 1rem;
+    font-family: 'DM Mono', monospace; font-size: 12px;
+    color: var(--muted); line-height: 1.7;
+  }
+</style>
+</head>
+<body>
+<div class="grain"></div>
+<div class="app">
+  <header>
+    <div class="logo">
+      <div class="logo-icon">👽</div>
+      <h1>Reddit → <span>Kveeloo</span> Prompt Studio</h1>
+    </div>
+    <p>// scrape → select → generate kveeloo prompt</p>
+  </header>
+
+  <!-- STEP 1: Subreddits -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="step">1</div>
+      <h2>Choose subreddits</h2>
+    </div>
+    <div class="panel-body">
+      <div class="subreddit-grid" id="subGrid"></div>
+      <div class="add-sub">
+        <input type="text" id="subInput" placeholder="r/AskReddit, r/TIFU..." />
+        <button class="btn btn-primary" onclick="addSub()">Add</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 2: Fetch Options -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="step">2</div>
+      <h2>Fetch settings</h2>
+    </div>
+    <div class="panel-body">
+      <div class="options-grid">
+        <div class="option-group">
+          <label>Sort by</label>
+          <select id="sortBy">
+            <option value="top" selected>Top</option>
+            <option value="hot">Hot</option>
+            <option value="rising">Rising</option>
+            <option value="new">New</option>
+          </select>
+        </div>
+        <div class="option-group">
+          <label>Time range</label>
+          <select id="timeRange">
+            <option value="day" selected>Today</option>
+            <option value="week">This week</option>
+            <option value="month">This month</option>
+            <option value="year">This year</option>
+            <option value="all">All time</option>
+          </select>
+        </div>
+        <div class="option-group">
+          <label>Min upvotes</label>
+          <select id="minScore">
+            <option value="0">Any</option>
+            <option value="100" selected>100+</option>
+            <option value="500">500+</option>
+            <option value="1000">1,000+</option>
+            <option value="5000">5,000+</option>
+          </select>
+        </div>
+      </div>
+      <p style="margin-top:0.75rem;font-size:12px;color:var(--muted);font-family:'DM Mono',monospace;">
+        // top 10 posts per selected sub · time range only applies when sort = top
+      </p>
+      <div class="fetch-btn-wrap">
+        <div class="status-dot" id="fetchDot"></div>
+        <span class="status-text" id="fetchStatus">Ready to fetch</span>
+        <div style="flex:1"></div>
+        <button class="btn btn-primary" id="fetchBtn" onclick="fetchStories()">Fetch Stories →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 3: Select Stories -->
+  <div class="panel" id="storiesPanel">
+    <div class="panel-header">
+      <div class="step">3</div>
+      <h2>Select stories</h2>
+      <span class="selected-count" id="selectedCount" style="display:none"></span>
+    </div>
+    <div class="panel-body">
+      <div id="storiesList">
+        <div class="empty-state">
+          <div class="icon">📭</div>
+          <p>Fetch stories above to get started</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 4: Generate -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="step">4</div>
+      <h2>Generate Kveeloo prompt</h2>
+    </div>
+    <div class="panel-body">
+      <div class="kveeloo-note">
+        // selected stories will be turned into a single Kveeloo video prompt<br>
+        // (Topic / Hook / Format / Key points / Tone / Length / End with)
+      </div>
+      <button class="btn btn-primary" id="generateBtn" onclick="generateStory()" style="width:100%;padding:12px;" disabled>
+        Generate Kveeloo Prompt →
+      </button>
+    </div>
+  </div>
+
+  <!-- STEP 5: Output -->
+  <div class="panel" id="outputPanel">
+    <div class="panel-header">
+      <div class="step">5</div>
+      <h2>Your Kveeloo prompt</h2>
+    </div>
+    <div class="panel-body">
+      <div class="output-box" id="outputBox">
+        <span class="output-placeholder">Your Kveeloo prompt will appear here once you select stories and click Generate.</span>
+      </div>
+      <div class="output-actions" id="outputActions" style="display:none">
+        <button class="btn btn-ghost" onclick="copyOutput()">Copy text</button>
+        <button class="btn btn-ghost" onclick="downloadOutput()">Download .txt</button>
+        <button class="btn btn-ghost" onclick="regenerate()">Regenerate ↺</button>
+        <span class="copy-confirm" id="copyConfirm">✓ Copied!</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 6: History -->
+  <div class="panel">
+    <div class="panel-header">
+      <div class="step">6</div>
+      <h2>History</h2>
+      <span class="selected-count" id="historyCount" style="display:none"></span>
+      <div style="flex:1"></div>
+      <button class="btn btn-ghost" onclick="loadHistory()" style="font-size:11px;padding:4px 10px;">Refresh ↻</button>
+    </div>
+    <div class="panel-body">
+      <div id="historyList">
+        <div class="empty-state">
+          <div class="icon">🗂</div>
+          <p>Past prompts will appear here after you generate.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_BASE = window.location.origin.startsWith('http')
+  ? window.location.origin
+  : 'http://127.0.0.1:8000';
+const PER_SUB_CAP = 10;
+
+const SUBS_LIST_KEY = 'kveeloo.subs.list';
+const SUBS_ACTIVE_KEY = 'kveeloo.subs.active';
+const SEED_SUBS = ['AmItheAsshole', 'tifu', 'relationships', 'AskReddit', 'offmychest'];
+const SEED_ACTIVE = ['AmItheAsshole', 'tifu', 'relationships'];
+
+const DEFAULT_SUBS = loadSubsList();
+let activeSubs = new Set(loadActiveSubs());
+let allStories = [];
+let selectedStories = new Set();
+let activeTab = null;
+let isGenerating = false;
+
+function loadSubsList() {
+  try {
+    const raw = localStorage.getItem(SUBS_LIST_KEY);
+    if (!raw) return [...SEED_SUBS];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) && arr.length ? arr : [...SEED_SUBS];
+  } catch { return [...SEED_SUBS]; }
+}
+
+function loadActiveSubs() {
+  try {
+    const raw = localStorage.getItem(SUBS_ACTIVE_KEY);
+    if (!raw) return [...SEED_ACTIVE];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [...SEED_ACTIVE];
+  } catch { return [...SEED_ACTIVE]; }
+}
+
+function saveSubs() {
+  try {
+    localStorage.setItem(SUBS_LIST_KEY, JSON.stringify(DEFAULT_SUBS));
+    localStorage.setItem(SUBS_ACTIVE_KEY, JSON.stringify([...activeSubs]));
+  } catch {}
+}
+
+function renderSubs() {
+  const grid = document.getElementById('subGrid');
+  const allSubs = [...new Set([...DEFAULT_SUBS, ...activeSubs])];
+  grid.innerHTML = allSubs.map(s => `
+    <div class="sub-tag ${activeSubs.has(s) ? 'active' : ''}" onclick="toggleSub('${s}')">
+      r/${s}
+      ${activeSubs.has(s) ? `<span class="remove" onclick="event.stopPropagation(); removeSub('${s}')">×</span>` : ''}
+    </div>
+  `).join('');
+}
+
+function toggleSub(s) {
+  if (activeSubs.has(s)) activeSubs.delete(s);
+  else activeSubs.add(s);
+  saveSubs();
+  renderSubs();
+}
+
+function removeSub(s) {
+  activeSubs.delete(s);
+  const i = DEFAULT_SUBS.indexOf(s);
+  if (i !== -1) DEFAULT_SUBS.splice(i, 1);
+  saveSubs();
+  renderSubs();
+}
+
+function addSub() {
+  const input = document.getElementById('subInput');
+  let val = input.value.trim().replace(/^r\//i, '').replace(/\s/g,'');
+  if (!val) return;
+  if (!DEFAULT_SUBS.includes(val)) DEFAULT_SUBS.push(val);
+  activeSubs.add(val);
+  input.value = '';
+  saveSubs();
+  renderSubs();
+}
+
+document.getElementById('subInput').addEventListener('keydown', e => { if (e.key === 'Enter') addSub(); });
+
+const RANGE_LABEL = {
+  day: 'today',
+  week: 'this week',
+  month: 'this month',
+  year: 'this year',
+  all: 'all time',
+};
+
+async function fetchStories() {
+  if (activeSubs.size === 0) { setFetchStatus('error', 'Select at least one subreddit'); return; }
+  const sortBy = document.getElementById('sortBy').value;
+  const timeRange = document.getElementById('timeRange').value;
+  const minScore = parseInt(document.getElementById('minScore').value);
+  const rangeLabel = RANGE_LABEL[timeRange] || timeRange;
+
+  document.getElementById('fetchBtn').disabled = true;
+  setFetchStatus('loading', `Fetching posts from ${rangeLabel}...`);
+  allStories = [];
+  selectedStories.clear();
+  renderStories();
+
+  try {
+    const res = await fetch(`${API_BASE}/api/fetch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        subreddits: [...activeSubs],
+        sort: sortBy,
+        time_range: timeRange,
+        min_score: minScore,
+        limit_per_sub: PER_SUB_CAP,
+      }),
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    allStories = data.stories || [];
+    const subsWithResults = [...new Set(allStories.map(s => s.sub))];
+    activeTab = subsWithResults[0] || null;
+  } catch (e) {
+    console.warn('fetch failed', e);
+    document.getElementById('fetchBtn').disabled = false;
+    setFetchStatus('error', 'Backend unreachable — is server.py running?');
+    return;
+  }
+
+  document.getElementById('fetchBtn').disabled = false;
+  if (allStories.length === 0) {
+    setFetchStatus('error', `No qualifying posts in ${rangeLabel} — lower min upvotes or widen the range`);
+  } else {
+    const subCount = new Set(allStories.map(s => s.sub)).size;
+    setFetchStatus('done', `Fetched ${allStories.length} posts across ${subCount} sub${subCount>1?'s':''} (${rangeLabel})`);
+    renderStories();
+  }
+}
+
+function setFetchStatus(state, msg) {
+  const dot = document.getElementById('fetchDot');
+  dot.className = 'status-dot ' + state;
+  document.getElementById('fetchStatus').textContent = msg;
+}
+
+function fmtScore(n) {
+  return n >= 1000 ? (n/1000).toFixed(1) + 'k' : n;
+}
+
+function renderStories() {
+  const list = document.getElementById('storiesList');
+  const countEl = document.getElementById('selectedCount');
+
+  if (allStories.length === 0) {
+    list.innerHTML = `<div class="empty-state"><div class="icon">📭</div><p>Fetch stories above to get started</p></div>`;
+    countEl.style.display = 'none';
+    updateGenerateBtn();
+    return;
+  }
+
+  const subs = [...new Set(allStories.map(s => s.sub))];
+  if (!subs.includes(activeTab)) activeTab = subs[0];
+
+  const tabsHtml = subs.map(sub => {
+    const subStories = allStories.filter(s => s.sub === sub);
+    const selectedHere = subStories.filter(s => selectedStories.has(s.id)).length;
+    return `
+      <button class="sub-tab ${sub === activeTab ? 'active' : ''}" onclick="setActiveTab('${sub}')">
+        r/${sub}
+        <span class="tab-count">${subStories.length}</span>
+        ${selectedHere ? `<span class="tab-selected">${selectedHere}</span>` : ''}
+      </button>`;
+  }).join('');
+
+  const visible = allStories.filter(s => s.sub === activeTab);
+  const cardsHtml = visible.map(s => `
+    <div class="story-card ${selectedStories.has(s.id) ? 'selected' : ''}" onclick="toggleStory('${s.id}')">
+      <div class="story-meta">
+        <span class="sub-badge">r/${s.sub}</span>
+        <span class="story-score">↑ ${fmtScore(s.score)} · 💬 ${fmtScore(s.comments)}</span>
+        <span class="flair">u/${s.author}</span>
+      </div>
+      <div class="story-title">${escHtml(s.title)}</div>
+      <div class="story-preview">${escHtml(s.text)}</div>
+      <div class="story-actions">
+        <a class="story-link" href="${escHtml(s.url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">View on Reddit ↗</a>
+      </div>
+      <div class="check">✓</div>
+    </div>
+  `).join('');
+
+  list.innerHTML = `
+    <div class="sub-tabs">${tabsHtml}</div>
+    <div class="stories-list">${cardsHtml}</div>
+  `;
+
+  if (selectedStories.size > 0) {
+    countEl.textContent = `${selectedStories.size} selected`;
+    countEl.style.display = '';
+  } else {
+    countEl.style.display = 'none';
+  }
+  updateGenerateBtn();
+}
+
+function setActiveTab(sub) {
+  activeTab = sub;
+  renderStories();
+}
+
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function toggleStory(id) {
+  if (selectedStories.has(id)) selectedStories.delete(id);
+  else selectedStories.add(id);
+  renderStories();
+}
+
+function updateGenerateBtn() {
+  document.getElementById('generateBtn').disabled = selectedStories.size === 0 || isGenerating;
+}
+
+async function generateStory() {
+  if (selectedStories.size === 0 || isGenerating) return;
+  isGenerating = true;
+  updateGenerateBtn();
+
+  const stories = allStories.filter(s => selectedStories.has(s.id));
+  const outputBox = document.getElementById('outputBox');
+  outputBox.innerHTML = '<span class="generating-indicator"></span>';
+  document.getElementById('outputActions').style.display = 'none';
+
+  try {
+    const res = await fetch(`${API_BASE}/api/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ stories }),
+    });
+    if (!res.ok) {
+      let detail = 'HTTP ' + res.status;
+      try { const j = await res.json(); detail = j.detail || detail; } catch {}
+      throw new Error(detail);
+    }
+    const data = await res.json();
+    outputBox.textContent = data.prompt || 'Empty response.';
+    document.getElementById('outputActions').style.display = 'flex';
+    loadHistory();
+  } catch(e) {
+    outputBox.textContent = 'Error generating prompt: ' + e.message;
+  }
+
+  isGenerating = false;
+  updateGenerateBtn();
+}
+
+function copyOutput() {
+  const text = document.getElementById('outputBox').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const c = document.getElementById('copyConfirm');
+    c.style.display = 'inline';
+    setTimeout(() => c.style.display = 'none', 2000);
+  });
+}
+
+function downloadOutput() {
+  const text = document.getElementById('outputBox').textContent;
+  if (!text) return;
+  const ts = new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `kveeloo-prompt-${ts}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+}
+
+function regenerate() {
+  generateStory();
+}
+
+async function loadHistory() {
+  const list = document.getElementById('historyList');
+  const countEl = document.getElementById('historyCount');
+  try {
+    const res = await fetch(`${API_BASE}/api/history?limit=50`);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const entries = data.entries || [];
+    if (entries.length === 0) {
+      list.innerHTML = `<div class="empty-state"><div class="icon">🗂</div><p>Past prompts will appear here after you generate.</p></div>`;
+      countEl.style.display = 'none';
+      return;
+    }
+    countEl.textContent = `${data.total} total`;
+    countEl.style.display = '';
+    list.innerHTML = `<div class="stories-list">${entries.map(e => {
+      const when = new Date(e.created_at).toLocaleString();
+      const subs = [...new Set((e.stories || []).map(s => 'r/' + s.sub))].join(' · ');
+      const preview = (e.prompt || '').split('\n').slice(0,2).join(' ').slice(0,140);
+      return `
+        <div class="story-card" onclick="loadHistoryEntry('${e.id}')">
+          <div class="story-meta">
+            <span class="sub-badge">${e.id}</span>
+            <span class="story-score">${when}</span>
+            <span class="flair">${(e.stories || []).length} post${(e.stories||[]).length===1?'':'s'} · ${subs}</span>
+          </div>
+          <div class="story-preview">${escHtml(preview)}</div>
+        </div>`;
+    }).join('')}</div>`;
+  } catch (e) {
+    list.innerHTML = `<div class="empty-state"><p>Could not load history: ${escHtml(e.message)}</p></div>`;
+  }
+}
+
+async function loadHistoryEntry(id) {
+  try {
+    const res = await fetch(`${API_BASE}/api/history/${id}`);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const entry = await res.json();
+    document.getElementById('outputBox').textContent = entry.prompt || '';
+    document.getElementById('outputActions').style.display = 'flex';
+    document.getElementById('outputBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  } catch (e) {
+    console.warn('history load failed', e);
+  }
+}
+
+renderSubs();
+loadHistory();
+</script>
+</body>
+</html>
